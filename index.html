@@ -73,8 +73,12 @@ pre{margin:0;padding:18px;border-radius:12px;background:var(--soft);overflow-x:a
 ul{padding-left:1.2em;margin:10px 0 0}li{margin:8px 0}a{color:inherit}
 @media(max-width:760px){.two,.hero,.stage{grid-template-columns:minmax(0,1fr)}.hero img{height:210px}.m{grid-template-columns:minmax(0,1fr) 4em}.m .t{grid-column:1/-1;grid-row:2}}
 @media(max-width:420px){.side{gap:14px}.dots i{width:8px;height:8px}}
-</style></head><body>
+.lang{display:flex;justify-content:flex-end;margin-bottom:10px}html.wait body{visibility:hidden}
+</style>
+<script>{let l=new URLSearchParams(location.search).get("lang");try{l=l||localStorage.getItem("lang")}catch{}window.LANG=l=="en"?"en":"zh";if(LANG=="en"){const e=document.documentElement;e.lang="en";e.className="wait";setTimeout(()=>e.className="",2500)}}</script>
+<script src="en.js"></script></head><body>
 <header>
+<div class="lang"><button id="lang" type="button"></button></div>
 <h1><b class="w">Sculta 省下的，</b><b class="w">主要是模型的思考</b></h1>
 <p>讓同樣的模型做同樣的零件，一次寫 Blender 腳本，一次寫 Sculta 腳本。平均每次從 7,680 個 token 降到 2,859 個，減少的量有 69% 是思考。</p>
 <div class="hero"><img id="pic" alt="" src="img/flange_plate.webp">
@@ -159,6 +163,13 @@ ul{padding-left:1.2em;margin:10px 0 0}li{margin:8px 0}a{color:inherit}
 <p>這是非官方的說明頁，與 Sculta 專案無隸屬關係，內容由 Claude 協助製作。<a href="https://github.com/wrong-nebula/sculta">Sculta 原始碼</a>　<a href="https://github.com/jason9075/sculta-explained">本頁原始碼</a></p>
 </section>
 <script>{
+// 翻譯：en.js 以中文原文為鍵。say() 找不到對應時照原文顯示
+const en=LANG=='en',say=s=>{if(!en||typeof s!='string')return s;const k=s.trim(),v=(window.EN||{})[k];if(v===undefined&&/[\u3400-\u9fff]/.test(k))(window.MISS=window.MISS||new Set).add(k);return v===undefined?s:v};
+if(en){document.title=say(document.title);
+ for(const e of document.querySelectorAll('h1,h2,h3,p,li,label,b,button,.lane span'))if(e.isConnected&&e.innerHTML.trim())e.innerHTML=say(e.innerHTML);
+ for(const e of document.querySelectorAll('[aria-label],[placeholder]'))for(const a of['aria-label','placeholder'])if(e.hasAttribute(a))e.setAttribute(a,say(e.getAttribute(a)))}
+document.documentElement.className='';
+{const b=document.getElementById('lang');b.textContent=en?'中文':'English';b.lang=en?'zh-Hant':'en';b.onclick=()=>{const l=en?'zh':'en',u=new URL(location.href);try{localStorage.setItem('lang',l)}catch{}u.searchParams.set('lang',l);location.replace(u)}}
 const $=i=>document.getElementById(i),f=n=>Math.round(n).toLocaleString('en-US'),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 // [組數, Blender 輸入, 思考, 輸出, 通過, 輪數, Sculta 輸入, 思考, 輸出, 通過, 輪數]
 const cells={
@@ -247,35 +258,35 @@ const steps=[
 const parts=[['all','全部'],['flange_plate','法蘭'],['pipe_tee','三通管'],['beveled_enclosure','外殼'],['hex_nut','六角螺帽'],['subdiv_mug','馬克杯'],['pedestal_bowl','高腳碗']];
 const models=[...new Set(Object.keys(cells).map(k=>k.split('|')[0]))];
 const sum=(m,p)=>Object.entries(cells).reduce((a,[k,v])=>{const[x,y]=k.split('|');return(m=='all'||x==m)&&(p=='all'||y==p)?a.map((n,i)=>n+v[i]):a},Array(11).fill(0));
-const pick=(box,list,cb)=>{box.innerHTML=list.map(([k,t])=>`<button data-k="${k}">${t}</button>`).join('');const set=k=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.k==k);cb(k)};box.onclick=e=>{const b=e.target.closest('button');if(b)set(b.dataset.k)};return set};
-$('model').innerHTML='<option value="all">全部 8 個模型</option>'+models.map(m=>`<option value="${m}">${m.split('/')[1]}</option>`).join('');
+const pick=(box,list,cb)=>{box.innerHTML=list.map(([k,t])=>`<button data-k="${k}">${say(t)}</button>`).join('');const set=k=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.k==k);cb(k)};box.onclick=e=>{const b=e.target.closest('button');if(b)set(b.dataset.k)};return set};
+$('model').innerHTML='<option value="all">'+say('全部 8 個模型')+'</option>'+models.map(m=>`<option value="${m}">${m.split('/')[1]}</option>`).join('');
 let part='all';
 const hero=()=>{const m=$('model').value;for(const b of $('parts').children)b.disabled=!sum(m,b.dataset.k)[0];
  const s=sum(m,part),n=s[0],p=part=='all'?'subdiv_mug':part;
- $('pic').src=`img/${p}.webp`;$('pic').alt=parts.find(x=>x[0]==p)[1]+'的渲染圖';
+ $('pic').src=`img/${p}.webp`;$('pic').alt=say(parts.find(x=>x[0]==p)[1])+(en?', rendered':'的渲染圖');
  $('cmp').innerHTML=[['Blender',1],['Sculta',6]].map(([t,o])=>{const v=[s[o],s[o+1],s[o+2]].map(x=>x/n),c=['--in','--hot','--ink'];
-  return`<div><b>${t}</b><div class="num">${f(v[0]+v[1]+v[2])}</div><div class="dots" aria-hidden="true">${v.map((x,i)=>`<i style="background:var(${c[i]})"></i>`.repeat(Math.round(x/100))).join('')}</div>${['輸入','思考','寫出的內容'].map((l,i)=>`<div class="k" style="--c:var(${c[i]})"><span>${l}</span><b>${f(v[i])}</b></div>`).join('')}<div class="k" style="margin-top:6px">通過<b>${s[o+3]} / ${n}</b></div></div>`}).join('');
- $('n').textContent=`每次嘗試的平均 token，一個圓點約 100 個。共 ${n} 組配對。`};
+  return`<div><b>${t}</b><div class="num">${f(v[0]+v[1]+v[2])}</div><div class="dots" aria-hidden="true">${v.map((x,i)=>`<i style="background:var(${c[i]})"></i>`.repeat(Math.round(x/100))).join('')}</div>${['輸入','思考','寫出的內容'].map((l,i)=>`<div class="k" style="--c:var(${c[i]})"><span>${say(l)}</span><b>${f(v[i])}</b></div>`).join('')}<div class="k" style="margin-top:6px">${say('通過')}<b>${s[o+3]} / ${n}</b></div></div>`}).join('');
+ $('n').textContent=en?`Average tokens per attempt. One dot is about 100 tokens. ${n} paired run${n>1?'s':''}.`:`每次嘗試的平均 token，一個圓點約 100 個。共 ${n} 組配對。`};
 const setPart=pick($('parts'),parts,k=>{part=k;hero()});setPart('all');
 $('model').onchange=()=>{if(!sum($('model').value,part)[0])setPart('all');else hero()};
 
 const code=[['s','import bpy'],['s','bpy.ops.wm.read_factory_settings(use_empty=True)'],['',''],['g','bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))'],['s','flange = bpy.context.active_object'],['g','flange.scale = (4, 2, 0.4)'],['s','bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)'],['',''],['g','def cut_hole(x, y, radius):'],['g','    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=radius, depth=1, location=(x, y, 0))'],['s','    tool = bpy.context.active_object'],['s','    mod = flange.modifiers.new(name="cut", type=\'BOOLEAN\')'],['g','    mod.operation = \'DIFFERENCE\''],['s','    mod.solver = \'EXACT\''],['s','    mod.object = tool'],['s','    bpy.context.view_layer.objects.active = flange'],['s','    bpy.ops.object.modifier_apply(modifier=mod.name)'],['e','    bpy.data.objects.remove(tool, do_unlink=True)'],['',''],['g','cut_hole(0, 0, 0.5)'],['g','for x in (-1.4, 1.4):'],['g','    for y in (-0.5, 0.5):'],['g','        cut_hole(x, y, 0.25)'],['',''],['e','flange.select_set(True)'],['e','bpy.ops.export_scene.gltf(filepath="flange_bpy.glb", export_format=\'GLB\', use_selection=True)']];
 const sc=['flange = box(4, 2, 0.4)','  | cut(cyl(0.5, 1))','  | cut(cyl(0.25, 1), at=[(x,y,0) for x in [-1.4,1.4]','                              for y in [-0.5,0.5]])'];
 const info={g:'Blender 腳本約 140 token 在描述形狀，只占一半。Sculta 整段都是。',s:'約 99 token 用來管理 Blender 的狀態：誰是作用中的物件、modifier 指向誰、何時套用。Sculta 沒有對應的步驟。',e:'約 44 token 用來刪除刀具物件和匯出檔案。'};
-pick($('kinds'),[['g','描述形狀'],['s','操作 Blender 狀態'],['e','清理與匯出']],k=>{$('kindtext').textContent=info[k];
+pick($('kinds'),[['g','描述形狀'],['s','操作 Blender 狀態'],['e','清理與匯出']],k=>{$('kindtext').textContent=say(info[k]);
  $('bpy').innerHTML=code.map(([t,l])=>`<span class="${t==k?'on':'off'}">${esc(l)||' '}</span>`).join('');
  $('scu').innerHTML=sc.map(l=>`<span class="${k=='g'?'on':'off'}">${esc(l)}</span>`).join('')})('s');
 
 const meta=[['底板',0,'先做一塊有圓角的底板。'],['中央孔',1,'只送出這一刀，不必重寫底板。g=1 表示孔確實貫穿。'],['打錯字',1,'把 cut 打成 cutt。錯誤訊息直接附上改好的整行，場景維持原樣。'],['修正',3,'照建議重送，多了兩個螺絲孔，g 從 1 變成 3。'],['超出高度',3,'立柱做成 30 mm，違反腳本裡「低於 25 mm」的規則，引擎自動還原。'],['改矮',5,'改成 22 mm 就通過，底板完全不必重做。']];
 let at=0;const setStep=pick($('steps'),meta.map((m,i)=>[i,m[0]]),k=>{at=+k;const s=steps[at],m=meta[at],bad=s.text.startsWith('ERR');
- $('spic').src=`img/step${m[1]}.webp`;$('spic').alt='目前場景：'+m[0];$('scap').textContent=bad?'場景沒有改變':'目前的場景';$('swhy').textContent=m[2];
- $('sin').textContent=`模型送出，${s.cin} token`;$('scode').textContent=s.code;$('sout').textContent=`引擎回覆，${s.cout} token`;$('sres').textContent=s.text;$('sres').className='wrap'+(bad?' err':'');
- const t=steps.slice(0,at+1).reduce((a,x)=>[a[0]+x.cin,a[1]+x.cout],[0,0]);$('ssum').textContent=`到這一步累計送出 ${t[0]} token、讀回 ${t[1]} token，不含思考與工具呼叫的外層格式。`;
+ $('spic').src=`img/step${m[1]}.webp`;$('spic').alt=say('目前的場景')+(en?': ':'：')+say(m[0]);$('scap').textContent=say(bad?'場景沒有改變':'目前的場景');$('swhy').textContent=say(m[2]);
+ $('sin').textContent=en?`Model sends ${s.cin} tokens`:`模型送出，${s.cin} token`;$('scode').textContent=s.code;$('sout').textContent=en?`Engine replies with ${s.cout} tokens`:`引擎回覆，${s.cout} token`;$('sres').textContent=s.text;$('sres').className='wrap'+(bad?' err':'');
+ const t=steps.slice(0,at+1).reduce((a,x)=>[a[0]+x.cin,a[1]+x.cout],[0,0]);$('ssum').textContent=en?`Running total: ${t[0]} tokens sent, ${t[1]} read back, not counting thinking or the tool-call wrapper.`:`到這一步累計送出 ${t[0]} token、讀回 ${t[1]} token，不含思考與工具呼叫的外層格式。`;
  $('prev').disabled=!at;$('next').disabled=at==steps.length-1});
 setStep(0);$('prev').onclick=()=>setStep(at-1);$('next').onclick=()=>setStep(at+1);
 
 const dec=[['WT=ok','封閉','網格沒有破洞，可以當成實心物件使用，不必另外寫程式檢查。'],['NM=0 B=0','沒有壞邊','非流形邊和開放邊都是 0。嚴格模式下若不合格，這一步會直接還原。'],['g=5','貫穿孔的數量','這個單一零件的 g 等於貫穿孔數。法蘭應該有 1 個中央孔加 4 個螺絲孔，看到 5 就知道全部打穿，不必看圖。'],['vol=2.576','體積','可以和手算比對。數字差太多，通常代表多切或少切了。'],['size=[4.00,2.00,0.40]','外形尺寸','直接對照需求裡的 4 × 2 × 0.4。'],['diff: +flange (vol=2.576)','這一步改了什麼','修改既有零件時，會列出體積和面數的變化，模型不必自己比較前後兩份結果。']];
-pick($('dec'),dec.map((d,i)=>[i,d[0]]),k=>{$('dt').textContent=dec[k][1];$('dd').textContent=dec[k][2]})(2);
+pick($('dec'),dec.map((d,i)=>[i,d[0]]),k=>{$('dt').textContent=say(dec[k][1]);$('dd').textContent=say(dec[k][2])})(2);
 
 // 四個工具：[名稱, 一句話, 說明, 是否改動場景, 用法 [名稱, 說明, 呼叫, 回覆]]
 const sm='- plate: V=104 F=208 WT=ok NM=0 B=0 g=1 vol=17186.353 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(144) bottom(52) side(104) top(52)';
@@ -296,8 +307,8 @@ const tools=[
 ['export','輸出檔案或圖片','把目前的場景存成檔案。說明約 146 token。','不會改動場景，但會寫入檔案。',[
  ['匯出模型','一次可以輸出多種格式。零件不只一個時要加 scene: true，否則只會匯出一個。','export({ paths: ["plate.glb", "plate.step"] })',"OK exported 'plate.glb' V=104 F=208 WT=ok NM=0 vol=17186.353\nOK exported 'plate.step' V=104 F=208 WT=ok NM=0 vol=17186.353"],
  ['渲染圖片','圖片會直接附在回覆裡，讓 LLM 看到成果。','export({ paths: ["plate.png"], view: "iso" })',"OK rendered 512x512 iso preview 'plate.png' [4.32ms]\n（附上 PNG 圖片）"]]]];
-pick($('tools4'),tools.map((t,i)=>[i,`<b>${t[0]}</b><span>${t[1]}</span>`]),k=>{const t=tools[k];$('tdesc').textContent=t[2];$('tfact').textContent=t[3];
- pick($('uses'),t[4].map((u,i)=>[i,u[0]]),j=>{const u=t[4][j];$('udesc').textContent=u[1];$('ucall').textContent=u[2];$('ures').textContent=u[3]})(0)})(0);
+pick($('tools4'),tools.map((t,i)=>[i,`<b>${t[0]}</b><span>${say(t[1])}</span>`]),k=>{const t=tools[k];$('tdesc').textContent=say(t[2]);$('tfact').textContent=say(t[3]);
+ pick($('uses'),t[4].map((u,i)=>[i,u[0]]),j=>{const u=t[4][j];$('udesc').textContent=say(u[1]);$('ucall').textContent=u[2];$('ures').textContent=u[3].replace(/（.*）/,say)})(0)})(0);
 
 // 時序圖：[起點, 終點, 標籤, 說明, 內容, 圖, 是否為錯誤]，0 你、1 LLM、2 Claude Code、3 Sculta；起點等於終點代表自己做的事
 const plate='OK [0.29ms] parts=1 unit=mm\n- plate: V=40 F=22 WT=ok NM=0 B=0 g=0 vol=19059.220 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(22) bottom(1) side(20) top(1)\ndiff: +plate (vol=19059.220)';
@@ -356,15 +367,15 @@ const flows=[
  [3,1,'回到沒有孔的底板','','OK undo\n- plate: V=40 F=22 WT=ok NM=0 B=0 g=0 vol=19059.220 ...','step0'],
  [1,3,'在原點重新開孔','',call('plate = plate | cut(cyl(10, 20))',img)],
  [3,1,'成功，孔在中央','體積、面數和孔數與開錯時完全相同，所以光看這些數字分不出對錯。','OK [0.40ms] parts=1 unit=mm\n'+hole+'\nOK rendered 512x512 iso preview','step1']]]];
-let fl=0,st=0;const who=['你','LLM','Claude Code','Sculta'],X=[12.5,37.5,62.5,87.5],narrow=matchMedia('(max-width:900px)');
+let fl=0,st=0;const who=[say('你'),'LLM','Claude Code','Sculta'],X=[12.5,37.5,62.5,87.5],narrow=matchMedia('(max-width:900px)');
 const place=()=>{const b=$('sqrows').querySelectorAll('button[data-i]')[st];if(narrow.matches)b.after($('sq'));else $('sqside').append($('sq'))};
 const show=i=>{st=i;const s=flows[fl][2][i];$('sqrows').querySelectorAll('button[data-i]').forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
- $('sq').innerHTML=`<h3>${s[0]==s[1]?who[s[0]]:who[s[0]]+' → '+who[s[1]]}：${esc(s[2])}</h3>${s[3]?`<p>${esc(s[3])}</p>`:''}${s[5]?`<img src="img/${s[5]}.webp" alt="這一步的場景">`:''}${s[4]?`<pre class="wrap${s[6]?' err':''}">${esc(s[4])}</pre>`:''}<div class="row" style="margin-top:12px"><button id="sqp">上一步</button><button id="sqn">下一步</button></div>`;
+ $('sq').innerHTML=`<h3>${s[0]==s[1]?who[s[0]]:who[s[0]]+' → '+who[s[1]]}${en?': ':'：'}${esc(say(s[2]))}</h3>${s[3]?`<p>${esc(say(s[3]))}</p>`:''}${s[5]?`<img src="img/${s[5]}.webp" alt="${say('這一步的場景')}">`:''}${s[4]?`<pre class="wrap${s[6]?' err':''}">${esc(say(s[4]))}</pre>`:''}<div class="row" style="margin-top:12px"><button id="sqp">${say('上一步')}</button><button id="sqn">${say('下一步')}</button></div>`;
  $('sqp').disabled=!i;$('sqn').disabled=i==flows[fl][2].length-1;$('sqp').onclick=()=>go(i-1,'sqp');$('sqn').onclick=()=>go(i+1,'sqn');place()};
 const go=(i,id)=>{show(i);const b=$(id);(b.disabled?$(id=='sqn'?'sqp':'sqn'):b).focus({preventScroll:true})};
-const setFlow=pick($('sqtabs'),flows.map((x,i)=>[i,x[0]]),k=>{fl=+k;$('sqlead').textContent=flows[fl][1];$('sqside').append($('sq'));
+const setFlow=pick($('sqtabs'),flows.map((x,i)=>[i,x[0]]),k=>{fl=+k;$('sqlead').textContent=say(flows[fl][1]);$('sqside').append($('sq'));
  $('sqrows').innerHTML=flows[fl][2].map(([a,b,l,,,,bad],i)=>{const c=(X[a]+X[b])/2,w=2*Math.min(c,100-c),self=a==b,sw=self?Math.max(w,50):w,left=Math.max(0,Math.min(100-sw,c-sw/2));
-  return`<button data-i="${i}" aria-label="${who[a]}${self?'':' 到 '+who[b]}：${l}"><em class="${self?'self':''}${bad?' bad':''}" style="margin-left:${left}%;width:${sw}%${self&&c>80?';text-align:right;padding-right:8px':''}"><span>${l}</span></em>${self?'':`<i class="arr${b<a?' l re':''}${bad?' bad':''}" style="left:calc(${Math.min(X[a],X[b])}% + 5px);width:calc(${Math.abs(X[a]-X[b])}% - 10px)"></i>`}</button>`}).join('');show(0)});
+  return`<button data-i="${i}" aria-label="${who[a]}${self?'':(en?' to ':' 到 ')+who[b]}${en?': ':'：'}${say(l)}"><em class="${self?'self':''}${bad?' bad':''}" style="margin-left:${left}%;width:${sw}%${self&&c>80?';text-align:right;padding-right:8px':''}"><span>${say(l)}</span></em>${self?'':`<i class="arr${b<a?' l re':''}${bad?' bad':''}" style="left:calc(${Math.min(X[a],X[b])}% + 5px);width:calc(${Math.abs(X[a]-X[b])}% - 10px)"></i>`}</button>`}).join('');show(0)});
 $('sqrows').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)show(+b.dataset.i)};narrow.onchange=place;setFlow(0);
 
 // 函式圖鑑：[名稱, 何時得知（c 速查表、主題名稱、h 說明沒寫）, 用途, 範例, 別名]
@@ -458,12 +469,12 @@ const ops=[
 const tiers=[['c','一開始就知道'],['t','查主題才知道'],['h','說明沒寫'],['all','全部']],tier=o=>o[1]=='c'||o[1]=='h'?o[1]:'t';
 const lead={c:'這些函式的寫法就在速查表裡，LLM 連上 Sculta 就能用。',t:'速查表只提到主題名稱。LLM 要先用 inspect 查主題，才有完整的參數。',h:'引擎支援，但速查表和 9 個主題都沒提到，LLM 不會主動用。想用就在需求裡直接點名。',all:'包含三類。點開圖片可以看到它屬於哪一類。'};
 let tr='c',open='';
-const list=()=>{const q=$('q').value.trim().toLowerCase(),L=ops.filter(o=>q?(o[0]+' '+o[2]+' '+o[4]+' '+o[1]).toLowerCase().includes(q):tr=='all'||tier(o)==tr);
- $('tierlead').textContent=q?(L.length?`在全部函式中找到 ${L.length} 個。`:'找不到符合的函式，換個說法試試，例如「合併」「曲線」。'):lead[tr];
- $('ops').innerHTML=L.map(o=>`<div class="${open==o[0]?'open':''}"><button data-n="${o[0]}" aria-expanded="${open==o[0]}"><i style="background-position:${ops.indexOf(o)%10/9*100}% ${Math.floor(ops.indexOf(o)/10)/8*100}%"></i><b>${o[0]}</b><span>${esc(o[2])}</span></button>${open==o[0]?`<pre class="wrap">${esc(o[3])}</pre><p class="note">${{c:'寫在速查表裡',h:'速查表和主題都沒寫',t:`要查 ${o[1]} 主題`}[tier(o)]}${o[4]?`。別名：${o[4]}`:''}</p>`:''}</div>`).join('')};
-const setTier=pick($('tiers'),tiers.map(([k,t])=>[k,`${t} ${k=='all'?ops.length:ops.filter(o=>tier(o)==k).length}`]),k=>{tr=k;$('q').value='';list()});setTier('c');
+const list=()=>{const q=$('q').value.trim().toLowerCase(),L=ops.filter(o=>q?(o[0]+' '+o[2]+' '+say(o[2])+' '+o[4]+' '+o[1]).toLowerCase().includes(q):tr=='all'||tier(o)==tr);
+ $('tierlead').textContent=q?(L.length?(en?`${L.length} found across all functions.`:`在全部函式中找到 ${L.length} 個。`):say('找不到符合的函式，換個說法試試，例如「合併」「曲線」。')):say(lead[tr]);
+ $('ops').innerHTML=L.map(o=>`<div class="${open==o[0]?'open':''}"><button data-n="${o[0]}" aria-expanded="${open==o[0]}"><i style="background-position:${ops.indexOf(o)%10/9*100}% ${Math.floor(ops.indexOf(o)/10)/8*100}%"></i><b>${o[0]}</b><span>${esc(say(o[2]))}</span></button>${open==o[0]?`<pre class="wrap">${esc(o[3])}</pre><p class="note">${{c:say('寫在速查表裡'),h:say('速查表和主題都沒寫'),t:en?`Look up the ${o[1]} topic`:`要查 ${o[1]} 主題`}[tier(o)]}${o[4]?(en?`. Aliases: `:'。別名：')+o[4]:''}</p>`:''}</div>`).join('')};
+const setTier=pick($('tiers'),tiers.map(([k,t])=>[k,`${say(t)} ${k=='all'?ops.length:ops.filter(o=>tier(o)==k).length}`]),k=>{tr=k;$('q').value='';list()});setTier('c');
 $('q').oninput=list;$('ops').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;open=open==n?'':n;list();$('ops').querySelector(`[data-n="${n}"]`).focus({preventScroll:true})};
-$('chk').innerHTML=[['volume','體積'],['size_x / size_y / size_z','各方向的尺寸'],['section','某高度的截面資料'],['section_area','截面面積'],['section_loops','截面有幾圈輪廓'],['clearance','兩個零件的最小間距'],['features','列出平面、孔、對稱性與壁厚'],['grounded','是否貼在地面'],['connected','是否連成一體'],['swing_clear','旋轉時會不會撞到'],['slide_clear','滑動時會不會撞到']].map(([a,b])=>`<li><code>${a}</code>　${b}</li>`).join('');
+$('chk').innerHTML=[['volume','體積'],['size_x / size_y / size_z','各方向的尺寸'],['section','某高度的截面資料'],['section_area','截面面積'],['section_loops','截面有幾圈輪廓'],['clearance','兩個零件的最小間距'],['features','列出平面、孔、對稱性與壁厚'],['grounded','是否貼在地面'],['connected','是否連成一體'],['swing_clear','旋轉時會不會撞到'],['slide_clear','滑動時會不會撞到']].map(([a,b])=>`<li><code>${a}</code>　${say(b)}</li>`).join('');
 
 $('ms').innerHTML=models.filter(m=>sum(m,'all')[0]>1).map(m=>{const s=sum(m,'all');return[m.split('/')[1],(s[6]+s[7]+s[8])/(s[1]+s[2]+s[3])*100]}).sort((a,b)=>a[1]-b[1]).map(([m,r])=>`<div class="m"><span>${m}</span><div class="t"><i class="${r>100?'bad':''}" style="width:${r/1.3}%"></i></div><b>${Math.round(r)}%</b></div>`).join('');
 }</script></body></html>
