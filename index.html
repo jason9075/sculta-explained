@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sculta 為什麼省 token</title>
+<meta name="description" content="互動說明 Sculta 3D 建模引擎為什麼比 Blender 腳本省 LLM token：比較思考與輸出的用量、四個 MCP 工具、建模出錯時的修正流程，以及 85 個函式的圖鑑。">
+<meta property="og:title" content="Sculta 為什麼省 token">
+<meta property="og:description" content="互動說明 Sculta 3D 建模引擎為什麼比 Blender 腳本省 LLM token：比較思考與輸出的用量、四個 MCP 工具、建模出錯時的修正流程，以及 85 個函式的圖鑑。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jason9075.github.io/sculta-explained/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dbe4ea' d='M16 3 29 10 16 17 3 10z'/%3E%3Cpath fill='%234fb3e8' d='M3 10 16 17V30L3 23z'/%3E%3Cpath fill='%23ff7a1a' d='M29 10 16 17V30L29 23z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=JetBrains+Mono&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e9f2fa);--sky:light-dark(#4fb3e8,#12405f);--soft:light-dark(#e6f4fc,#122438);--mute:light-dark(#4a5b70,#a9bccf);--hot:#ff7a1a;--in:light-dark(#fff,#8fd3f7);--line:light-dark(#c3d9e8,#2a4259);--hotink:light-dark(#a84300,#ffa566)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Outfit,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:700;margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:17px;margin:0 0 6px}
+p{margin:10px 0 0;max-width:42em}
+section,header{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+section>*,header>*{max-width:1240px;margin-inline:auto}
+header{background:var(--sky)}.soft{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:26px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:22px}
+.hero img{display:block;width:100%;height:clamp(220px,34vw,410px);object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+select{background:var(--bg);max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.num{font-size:clamp(32px,4vw,48px);font-variant-numeric:tabular-nums}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
+.dots i{width:10px;height:10px;border-radius:50%}
+.k{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.k span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
+.note{font-size:14px;color:var(--mute)}header .note{color:var(--ink)}
+pre{margin:0;padding:18px;border-radius:12px;background:var(--soft);overflow-x:auto;font:14px/1.65 "JetBrains Mono",Consolas,monospace}
+.soft pre{background:var(--bg)}pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+#bpy,#scu{display:grid;grid-template-columns:minmax(max-content,1fr)}b.w{font-weight:inherit;display:inline-block}pre span{display:block;padding:0 6px;border-radius:4px}pre .off{opacity:.28}pre .on{background:var(--hot);color:#10223a}
+.stage{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,44px);margin-top:22px;align-items:start}
+.stage figure{margin:0;background:var(--sky);border-radius:16px;padding:8px 8px 14px;text-align:center}.stage img{width:100%;max-height:420px;object-fit:contain;display:block}
+.stage pre{margin:4px 0 16px}.err{box-shadow:inset 0 0 0 2px var(--hot)}
+.bar{display:flex;height:34px;border-radius:6px;overflow:hidden;margin:6px 0 18px}
+.bar i{display:block}
+.dec{line-height:2.9}.dec button{display:inline;min-height:0;padding:7px 9px;margin:0 2px;border-radius:8px;font:inherit;font-size:14px;border-color:var(--line);background:var(--bg)}.dec button[aria-pressed=true]{background:var(--hot);color:#10223a;border-color:var(--hot)}
+.m{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4em;gap:12px;align-items:center;margin:10px 0;font-variant-numeric:tabular-nums}
+.t{position:relative;height:24px;background:linear-gradient(var(--ink),var(--ink)) 76.92% 0/2px 100% no-repeat}.t i{display:block;height:100%;background:var(--sky);border-radius:0 4px 4px 0;opacity:.95}.t i.bad{background:var(--hot)}
+.seqband{background:var(--sky)}.seqband .note{color:var(--ink)}
+.seq{position:relative;background:var(--bg);border-radius:16px;padding:0 0 14px;overflow:clip}
+.lane{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;font-weight:700;padding:14px 0 10px;border-bottom:1.5px solid var(--line)}
+.life{position:absolute;top:50px;bottom:0;width:0;border-left:1.5px dashed var(--line)}
+.seq>div>button{position:relative;display:block;width:100%;min-height:58px;padding:8px 0 16px;border:0;border-radius:0;font-size:15px;line-height:1.35}
+.seq>div>button[aria-pressed=true]{background:color-mix(in srgb,var(--sky) 38%,transparent);color:var(--ink)}
+.seq em{font-style:normal;display:block;position:relative;text-align:center}.seq em>span{display:inline-block;padding:1px 6px;border-radius:6px;background:var(--bg)}
+.seq em.self>span{border:1.5px solid var(--ink);border-radius:16px;padding:5px 12px}.seq em.bad>span{background:var(--hot);color:#10223a}
+.arr{position:absolute;bottom:9px;height:0;border-top:2px solid var(--ink)}.arr.re{border-top-style:dashed}.arr.bad{border-color:var(--hot)}
+.arr::after{content:"";position:absolute;top:-6px;border:5px solid transparent;border-left:9px solid var(--ink);right:-5px}.arr.l::after{right:auto;left:-5px;border-left-color:transparent;border-left-width:5px;border-right:9px solid var(--ink)}
+.arr.bad::after{border-left-color:var(--hot)}.arr.bad.l::after{border-left-color:transparent;border-right-color:var(--hot)}
+.seqgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(20px,3vw,40px);margin-top:20px;align-items:start}
+#sq{background:var(--bg);border-radius:16px;padding:18px;position:sticky;top:16px}#sq p{margin:0 0 12px}#sq pre{max-height:300px;overflow:auto}#sq img{display:block;width:100%;max-height:230px;object-fit:contain;background:var(--sky);border-radius:12px;margin-bottom:12px}
+@media(max-width:900px){.seqgrid{grid-template-columns:minmax(0,1fr)}#sq{position:relative;border-radius:0;border-block:1.5px solid var(--line);padding:16px}.seq>div>button{font-size:14px}}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}#q{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:22px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);width:min(100%,300px)}
+#ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:22px 16px;margin-top:20px}
+#ops>div.open{grid-column:span 2}#ops button{display:block;width:100%;padding:0;border:0;border-radius:12px;text-align:left;line-height:1.45}
+#ops button i{display:block;aspect-ratio:13/9;background:var(--sky) url(img/ops.webp) 0 0/1000% 900%;border-radius:12px;margin-bottom:8px}
+#ops button b{font:600 16px "JetBrains Mono",Consolas,monospace;overflow-wrap:anywhere}#ops button span{display:block;font-size:14px;color:var(--mute)}
+#ops pre{margin-top:10px;padding:12px;font-size:13px}#ops .note{margin-top:8px}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 24px;margin:14px 0 0;padding:0;list-style:none}.chk li{margin:0;font-size:15px}.chk code{font:600 15px "JetBrains Mono",Consolas,monospace}
+.tool{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}.tool button{border-radius:14px;text-align:left;padding:16px;line-height:1.45;background:var(--bg)}.tool button[aria-pressed=true]{background:var(--ink)}
+.tool b{display:block;font:600 22px "JetBrains Mono",Consolas,monospace}.tool span{font-size:15px}
+#uses button{border-radius:12px;text-align:left}.fact{font-weight:700}
+@media(max-width:760px){.tool{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ul{padding-left:1.2em;margin:10px 0 0}li{margin:8px 0}a{color:inherit}
+@media(max-width:760px){.two,.hero,.stage{grid-template-columns:minmax(0,1fr)}.hero img{height:210px}.m{grid-template-columns:minmax(0,1fr) 4em}.m .t{grid-column:1/-1;grid-row:2}}
+@media(max-width:420px){.side{gap:14px}.dots i{width:8px;height:8px}}
+</style></head><body>
+<header>
+<h1><b class="w">Sculta 省下的，</b><b class="w">主要是模型的思考</b></h1>
+<p>讓同樣的模型做同樣的零件，一次寫 Blender 腳本，一次寫 Sculta 腳本。平均每次從 7,680 個 token 降到 2,859 個，減少的量有 69% 是思考。</p>
+<div class="hero"><img id="pic" alt="" src="img/flange_plate.webp">
+<div><div class="row" id="parts" role="group" aria-label="選擇零件"></div>
+<div class="row" style="margin:12px 0 20px"><label for="model">模型</label><select id="model"></select></div>
+<div class="side" id="cmp" aria-live="polite"></div>
+<p class="note" id="n"></p></div></div>
+</header>
+
+<section><h2><b class="w">要交代的事變少，</b><b class="w">所以想得少、寫得也少</b></h2>
+<p>兩段腳本做出同一塊法蘭，實際執行後體積都是 2.576、都有 5 個孔。按下面的分類，看每一行在做什麼。</p>
+<div class="row" id="kinds" role="group" aria-label="標示程式碼用途" style="margin-top:18px"></div>
+<p id="kindtext" aria-live="polite"></p>
+<div class="two"><div><h3>Blender（bpy），283 token</h3><pre id="bpy" tabindex="0"></pre></div>
+<div><h3>Sculta，73 token</h3><pre id="scu" tabindex="0"></pre>
+<p>Sculta 沒有「目前選取的物件」這種隱藏狀態，也不必建立、套用再刪除 modifier。模型少了許多要記住和排順序的事。</p>
+<p class="note">「所以思考變少」是從數據和兩種寫法推論的，benchmark 沒有單獨驗證這個因果。兩段腳本由 Claude 撰寫；Sculta 的匯出寫在工具參數，不在腳本裡。</p></div></div>
+</section>
+
+<section class="soft" id="tools"><h2>LLM 能直接呼叫的只有四個工具</h2>
+<p>這四個由 MCP 提供，LLM 一連上就看得到。<code>box</code>、<code>cut</code> 這些建模函式不是工具，要寫在 <code>eval</code> 的腳本裡。</p>
+<div class="tool" id="tools4" role="group" aria-label="選擇工具"></div>
+<div class="two"><div><p id="tdesc" style="margin-top:0"></p><p class="fact" id="tfact"></p><div class="row" id="uses" role="group" aria-label="選擇用法" style="margin-top:14px"></div><p id="udesc" aria-live="polite"></p></div>
+<div><h3>LLM 送出</h3><pre id="ucall" class="wrap" style="margin-bottom:16px"></pre><h3>Sculta 回覆</h3><pre id="ures" class="wrap"></pre></div></div>
+<p class="note">回覆都是 0.5.1 版的實際輸出，「…」表示有節錄。token 是工具說明的大小，以 o200k_base 計算。</p>
+</section>
+
+<section class="seqband" id="flow"><h2><b class="w">LLM 怎麼學會呼叫，</b><b class="w">做錯又怎麼修</b></h2>
+<p>引擎負責擋下錯誤、還原場景、說明原因。決定怎麼改的是 LLM。選一種情況，再點圖上任一步看實際內容。</p>
+<div class="row" id="sqtabs" role="group" aria-label="選擇情況" style="margin-top:18px"></div>
+<p id="sqlead" aria-live="polite"></p>
+<div class="seqgrid"><div class="seq" id="seq"><div class="lane"><span>你</span><span>LLM</span><span>Claude Code</span><span>Sculta</span></div>
+<i class="life" style="left:12.5%"></i><i class="life" style="left:37.5%"></i><i class="life" style="left:62.5%"></i><i class="life" style="left:87.5%"></i><div id="sqrows"></div></div>
+<div id="sqside"><div id="sq" aria-live="polite"></div></div></div>
+<p class="note">Sculta 的回覆都是 0.5.1 版 MCP server 的實際輸出，過長的有節錄。你和 LLM 的話是為了示範而安排的。後五種情況省略 Claude Code 的轉送步驟。</p>
+</section>
+
+<section id="functions"><h2>85 個函式，LLM 一開始只知道一部分</h2>
+<p>每張圖都是用下方範例實際跑出來的。點圖看寫法，也可以直接搜尋「挖洞」「齒輪」。</p>
+<div class="ctl"><input id="q" type="search" placeholder="搜尋名稱或用途" aria-label="搜尋函式"><div class="row" id="tiers" role="group" aria-label="依 LLM 何時得知篩選"></div></div>
+<p id="tierlead" aria-live="polite"></p>
+<div id="ops"></div>
+<h3 style="margin-top:36px;font-size:22px">檢查用的函式</h3>
+<p style="margin-top:0">它們不產生形狀，只回報數值或是否成立，大多可以寫進 <code>assert</code>。</p>
+<ul class="chk" id="chk"></ul>
+<p class="note" style="margin-top:18px">未收錄數學函式、檔案匯入、相機和燈光。清單依 0.5.1 的原始碼整理，較舊的版本可能沒有其中一部分。</p>
+</section>
+
+<section class="soft"><h2>寫錯了，也不用從頭來</h2>
+<p>這是一段實際錄下的 MCP 對話，共六步，其中兩步故意出錯。場景會保留，所以每一步只要送出新增的部分。</p>
+<div class="row" id="steps" role="group" aria-label="對話步驟" style="margin-top:18px"></div>
+<div class="stage"><figure><img id="spic" alt="" src="img/step0.webp"><figcaption id="scap" style="color:var(--ink)"></figcaption></figure>
+<div aria-live="polite"><p id="swhy" style="margin:0 0 14px"></p><h3 id="sin"></h3><pre id="scode" class="wrap"></pre><h3 id="sout"></h3><pre id="sres" class="wrap"></pre><p class="note" id="ssum"></p>
+<div class="row" style="margin-top:14px"><button id="prev">上一步</button><button id="next">下一步</button></div></div></div>
+</section>
+
+<section><h2>模型讀到的是摘要，不是整份網格</h2>
+<p>點選回覆中的任一欄，看它替模型省去了什麼檢查。</p>
+<div class="two"><pre class="wrap dec" id="dec"></pre><div aria-live="polite"><h3 id="dt" style="font-size:22px"></h3><p id="dd"></p></div></div>
+<div style="margin-top:28px"><b>法蘭的文字摘要：123 token</b><div class="bar"><i style="width:.79%;min-width:4px;background:var(--hot)"></i></div>
+<b>同一個法蘭的 OBJ 網格：15,579 token</b><div class="bar"><i style="width:100%;background:var(--sky)"></i></div></div>
+<p class="note">正常的 Blender 流程也不會把整份網格貼給模型，這裡只是說明摘要壓縮了多少資訊。需要看外觀時，模型仍要讀圖片。</p>
+</section>
+
+<section class="soft"><h2>時間也省在模型少寫，不在引擎比較快</h2>
+<p>平均每次嘗試的時間。Sculta 的引擎確實快很多，但省下的 47.6 秒裡，有 45.0 秒來自等模型回覆的時間縮短。</p>
+<div style="margin-top:22px"><b>Blender，65.8 秒</b><div class="bar"><i style="width:95.4%;background:var(--hot)"></i><i style="width:4.6%;background:var(--ink)"></i></div><p class="note" style="margin:-10px 0 20px">等模型 62.7 秒，執行腳本 3.0 秒</p>
+<b>Sculta，18.2 秒</b><div class="bar"><i style="width:26.9%;background:var(--hot)"></i><i style="width:.7%;background:var(--ink)"></i></div><p class="note" style="margin:-10px 0 0">等模型 17.7 秒，執行腳本 0.5 秒</p></div>
+</section>
+
+<section><h2>不是每次都省</h2>
+<div class="two"><div><h3>Sculta 的總 token，以 Blender 為 100%</h3><div id="ms"></div><p class="note">直線是 100%。Mistral 只有 1 組資料，未列入。</p></div>
+<div><ul><li><b>輸入幾乎沒省。</b>模型沒那麼熟這個語言，要先讀語法說明。只花一輪的任務，輸入通常反而較多。</li><li><b>原本就想得少的模型，好處有限。</b>GLM-5.4 用 Sculta 多花了 24%，因為輪數從 7 輪增加到 11 輪。</li><li><b>六角螺帽是反例。</b>通過數從 16 降到 15（共 17 次），輪數從 24 增加到 32。</li><li><b>雕刻、有機造型和骨架動畫不適合。</b>這些工作用 Blender 比較合適。</li></ul></div></div>
+</section>
+
+<section class="soft"><h2>數字怎麼來的</h2>
+<ul><li>token 與時間由 Sculta repo 裡的 <a href="https://github.com/wrong-nebula/sculta/blob/main/bench/results/matrix_trials.jsonl"><code>bench/results/matrix_trials.jsonl</code></a> 重新加總，共 103 組配對、8 個模型、6 個零件，每次最多 3 輪。通過數為 Blender 84、Sculta 99。</li>
+<li>這是 Sculta 專案自己做的測試，本頁只重新加總，沒有重跑模型。專案報告寫 12 個模型，但這份原始紀錄只有 8 個，所以數字和 README 不同。</li>
+<li>各模型的測試次數不同，次數多的模型對平均影響較大。這項測試是寫完整腳本，不是多步 MCP 對話。</li>
+<li>DeepSeek 寫 Blender 時，6 題中有 5 題把輸出額度全用在思考，沒寫出腳本。這會拉低 Blender 的通過數。</li>
+<li>對話、摘要和零件圖由 Sculta 0.5.1 實際產生。程式碼與摘要的 token 以 o200k_base 計算，其他模型的算法會略有不同。</li></ul>
+<p>這是非官方的說明頁，與 Sculta 專案無隸屬關係，內容由 Claude 協助製作。<a href="https://github.com/wrong-nebula/sculta">Sculta 原始碼</a>　<a href="https://github.com/jason9075/sculta-explained">本頁原始碼</a></p>
+</section>
+<script>{
+const $=i=>document.getElementById(i),f=n=>Math.round(n).toLocaleString('en-US'),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+// [組數, Blender 輸入, 思考, 輸出, 通過, 輪數, Sculta 輸入, 思考, 輸出, 通過, 輪數]
+const cells={
+"anthropic/claude-haiku-5.5|flange_plate":[4,1763,2559,5077,4,4,4798,1927,962,4,5],
+"anthropic/claude-haiku-5.5|pipe_tee":[4,4210,9364,7688,4,5,3543,3782,820,4,4],
+"anthropic/claude-haiku-5.5|beveled_enclosure":[4,1699,9962,6043,4,4,3591,757,272,4,4],
+"anthropic/claude-haiku-5.5|hex_nut":[4,3452,6402,7177,4,5,7396,2695,1118,3,7],
+"anthropic/claude-haiku-5.5|pedestal_bowl":[4,14629,34490,12176,2,8,8294,3830,1548,4,7],
+"anthropic/claude-haiku-5.5|subdiv_mug":[4,13321,29679,16167,2,9,5390,5440,974,4,5],
+"google/gemini-4-hydrogen|flange_plate":[3,2312,13917,4014,3,4,2169,2095,425,3,3],
+"google/gemini-4-hydrogen|pipe_tee":[3,2308,24111,4258,3,5,2052,4617,496,3,3],
+"google/gemini-4-hydrogen|beveled_enclosure":[3,3365,16049,4218,3,5,2103,5455,210,3,3],
+"google/gemini-4-hydrogen|hex_nut":[3,2168,11984,3986,3,4,2121,1995,200,3,3],
+"google/gemini-4-hydrogen|pedestal_bowl":[3,5590,27396,7288,2,6,2154,10067,668,3,3],
+"google/gemini-4-hydrogen|subdiv_mug":[3,8615,47296,7445,0,9,3929,12583,1089,3,5],
+"openai/gpt-6.2-sol|flange_plate":[3,888,1231,1856,3,3,1971,0,402,3,3],
+"openai/gpt-6.2-sol|beveled_enclosure":[3,813,1427,2090,3,3,1896,215,195,3,3],
+"openai/gpt-6.2-sol|hex_nut":[3,831,1082,2055,3,3,3692,242,527,3,5],
+"openai/gpt-6.2-sol|pipe_tee":[3,774,2442,2889,3,3,1857,187,400,3,3],
+"openai/gpt-6.2-sol|subdiv_mug":[3,3400,4770,6487,3,5,1899,740,350,3,3],
+"openai/gpt-6.2-sol|pedestal_bowl":[3,5286,5236,6334,3,6,5563,2434,1811,3,6],
+"qwen/qwen4-max|flange_plate":[4,2755,1465,4937,4,5,2797,367,543,4,4],
+"qwen/qwen4-max|pipe_tee":[4,8437,7035,9152,3,6,2637,2429,715,4,4],
+"qwen/qwen4-max|hex_nut":[4,3118,18966,5487,4,6,7853,10116,1051,4,9],
+"qwen/qwen4-max|beveled_enclosure":[4,2075,14936,5546,3,6,2701,425,245,4,4],
+"qwen/qwen4-max|subdiv_mug":[4,11768,13981,13441,3,8,4006,3249,759,4,5],
+"qwen/qwen4-max|pedestal_bowl":[4,12038,43297,8695,1,11,9946,25303,2563,3,9],
+"z-ai/glm-5.4|flange_plate":[1,337,23,333,1,1,697,0,173,1,1],
+"z-ai/glm-5.4|beveled_enclosure":[1,311,133,432,1,1,671,0,73,1,1],
+"z-ai/glm-5.4|pipe_tee":[1,261,454,494,1,1,1525,9,314,1,2],
+"z-ai/glm-5.4|hex_nut":[1,283,41,605,1,1,2657,523,300,1,3],
+"z-ai/glm-5.4|pedestal_bowl":[1,286,225,627,1,1,2751,515,395,1,3],
+"z-ai/glm-5.4|subdiv_mug":[1,1751,735,2049,1,2,635,269,125,1,1],
+"deepseek/deepseek-v4.1-flash-1017|flange_plate":[1,326,1755,844,1,1,696,216,106,1,1],
+"deepseek/deepseek-v4.1-flash-1017|beveled_enclosure":[1,975,10800,0,0,3,671,1148,82,1,1],
+"deepseek/deepseek-v4.1-flash-1017|pipe_tee":[1,933,10800,0,0,3,1350,7001,104,1,2],
+"deepseek/deepseek-v4.1-flash-1017|hex_nut":[1,990,10800,0,0,3,2555,7527,90,0,3],
+"deepseek/deepseek-v4.1-flash-1017|subdiv_mug":[1,981,10800,0,0,3,674,2277,127,1,1],
+"deepseek/deepseek-v4.1-flash-1017|pedestal_bowl":[1,1008,10800,0,0,3,2759,7269,3173,0,3],
+"x-ai/grok-4.7|flange_plate":[1,1526,958,496,1,1,3981,161,337,1,2],
+"x-ai/grok-4.7|pipe_tee":[1,1487,3600,690,1,1,1860,2716,139,1,1],
+"x-ai/grok-4.7|beveled_enclosure":[1,1501,13210,647,1,1,1874,543,55,1,1],
+"x-ai/grok-4.7|subdiv_mug":[1,1502,12353,2016,1,1,1875,2614,101,1,1],
+"x-ai/grok-4.7|pedestal_bowl":[1,1510,7183,891,1,1,1883,4381,104,1,1],
+"x-ai/grok-4.7|hex_nut":[1,4078,32608,1745,1,2,3993,3232,175,1,2],
+"mistralai/mistral-large-4-0|flange_plate":[1,2396,8633,1637,1,3,667,542,122,1,1]
+};
+const steps=[
+ {
+  "code": "units(\"mm\")\nplate = box(80, 40, 6) | bevel(vertical, 5, segs=4)",
+  "text": "OK [0.35ms] parts=1 unit=mm\n- plate: V=40 F=22 WT=ok NM=0 B=0 g=0 vol=19059.220 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(22) bottom(1) side(20) top(1)\ndiff: +plate (vol=19059.220)",
+  "cin": 28,
+  "cout": 115
+ },
+ {
+  "code": "plate = plate | cut(cyl(10, 20))",
+  "text": "OK [0.57ms] parts=1 unit=mm\n- plate: V=104 F=208 WT=ok NM=0 B=0 g=1 vol=17186.353 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(144) bottom(52) side(104) top(52)\ndiff: plate: vol -1872.867 -> 17186.353 | F +186\nsync: rev=r2 render=r1(stale) export=none",
+  "cin": 13,
+  "cout": 138
+ },
+ {
+  "code": "plate = plate | cutt(cyl(3, 20), at=[(-30,0,0), (30,0,0)])",
+  "text": "ERR: line 1: | cutt(): unknown pipeline op 'cutt' (did you mean 'cut'?); fix: plate = plate | cut(cyl(3, 20), at=[(-30,0,0), (30,0,0)])",
+  "cin": 30,
+  "cout": 56
+ },
+ {
+  "code": "plate = plate | cut(cyl(3, 20), at=[(-30,0,0), (30,0,0)])",
+  "text": "OK [0.04ms] parts=1 unit=mm\n- plate: V=232 F=472 WT=ok NM=0 B=0 g=3 vol=16849.237 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(280) bottom(120) side(232) top(120)\ndiff: plate: vol -337.116 -> 16849.237 | F +264\nsync: rev=r3 render=r2(stale) export=none",
+  "cin": 29,
+  "cout": 137
+ },
+ {
+  "code": "post = pipe(14, 10, 30) | on(plate)\nassert size_z(post) \u003c 25, \"post too tall\"",
+  "text": "ERR: line 2: invariant violation on 'assert': post too tall (expected 30.000000 \u003c 25.000000 (delta=+5.000000)) (auto-rolled back)",
+  "cin": 31,
+  "cout": 43
+ },
+ {
+  "code": "post = pipe(14, 10, 22) | on(plate)\nassert size_z(post) \u003c 25, \"post too tall\"",
+  "text": "OK [0.13ms] parts=2 unit=mm\n- plate: V=232 F=472 WT=ok NM=0 B=0 g=3 vol=16849.237 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(280) bottom(120) side(232) top(120)\n- post: V=128 F=128 WT=ok NM=0 B=0 g=1 vol=6592.492 bbox=[-14.00,-14.00,3.00]..[14.00,14.00,25.00] size=[28.00,28.00,22.00]\n  tags: bore(32) bottom(32) side(32) top(32)\ndiff: +post (vol=6592.492)\nsync: rev=r4 render=r3(stale) export=none",
+  "cin": 31,
+  "cout": 218
+ }
+];
+const parts=[['all','全部'],['flange_plate','法蘭'],['pipe_tee','三通管'],['beveled_enclosure','外殼'],['hex_nut','六角螺帽'],['subdiv_mug','馬克杯'],['pedestal_bowl','高腳碗']];
+const models=[...new Set(Object.keys(cells).map(k=>k.split('|')[0]))];
+const sum=(m,p)=>Object.entries(cells).reduce((a,[k,v])=>{const[x,y]=k.split('|');return(m=='all'||x==m)&&(p=='all'||y==p)?a.map((n,i)=>n+v[i]):a},Array(11).fill(0));
+const pick=(box,list,cb)=>{box.innerHTML=list.map(([k,t])=>`<button data-k="${k}">${t}</button>`).join('');const set=k=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.k==k);cb(k)};box.onclick=e=>{const b=e.target.closest('button');if(b)set(b.dataset.k)};return set};
+$('model').innerHTML='<option value="all">全部 8 個模型</option>'+models.map(m=>`<option value="${m}">${m.split('/')[1]}</option>`).join('');
+let part='all';
+const hero=()=>{const m=$('model').value;for(const b of $('parts').children)b.disabled=!sum(m,b.dataset.k)[0];
+ const s=sum(m,part),n=s[0],p=part=='all'?'subdiv_mug':part;
+ $('pic').src=`img/${p}.webp`;$('pic').alt=parts.find(x=>x[0]==p)[1]+'的渲染圖';
+ $('cmp').innerHTML=[['Blender',1],['Sculta',6]].map(([t,o])=>{const v=[s[o],s[o+1],s[o+2]].map(x=>x/n),c=['--in','--hot','--ink'];
+  return`<div><b>${t}</b><div class="num">${f(v[0]+v[1]+v[2])}</div><div class="dots" aria-hidden="true">${v.map((x,i)=>`<i style="background:var(${c[i]})"></i>`.repeat(Math.round(x/100))).join('')}</div>${['輸入','思考','寫出的內容'].map((l,i)=>`<div class="k" style="--c:var(${c[i]})"><span>${l}</span><b>${f(v[i])}</b></div>`).join('')}<div class="k" style="margin-top:6px">通過<b>${s[o+3]} / ${n}</b></div></div>`}).join('');
+ $('n').textContent=`每次嘗試的平均 token，一個圓點約 100 個。共 ${n} 組配對。`};
+const setPart=pick($('parts'),parts,k=>{part=k;hero()});setPart('all');
+$('model').onchange=()=>{if(!sum($('model').value,part)[0])setPart('all');else hero()};
+
+const code=[['s','import bpy'],['s','bpy.ops.wm.read_factory_settings(use_empty=True)'],['',''],['g','bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))'],['s','flange = bpy.context.active_object'],['g','flange.scale = (4, 2, 0.4)'],['s','bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)'],['',''],['g','def cut_hole(x, y, radius):'],['g','    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=radius, depth=1, location=(x, y, 0))'],['s','    tool = bpy.context.active_object'],['s','    mod = flange.modifiers.new(name="cut", type=\'BOOLEAN\')'],['g','    mod.operation = \'DIFFERENCE\''],['s','    mod.solver = \'EXACT\''],['s','    mod.object = tool'],['s','    bpy.context.view_layer.objects.active = flange'],['s','    bpy.ops.object.modifier_apply(modifier=mod.name)'],['e','    bpy.data.objects.remove(tool, do_unlink=True)'],['',''],['g','cut_hole(0, 0, 0.5)'],['g','for x in (-1.4, 1.4):'],['g','    for y in (-0.5, 0.5):'],['g','        cut_hole(x, y, 0.25)'],['',''],['e','flange.select_set(True)'],['e','bpy.ops.export_scene.gltf(filepath="flange_bpy.glb", export_format=\'GLB\', use_selection=True)']];
+const sc=['flange = box(4, 2, 0.4)','  | cut(cyl(0.5, 1))','  | cut(cyl(0.25, 1), at=[(x,y,0) for x in [-1.4,1.4]','                              for y in [-0.5,0.5]])'];
+const info={g:'Blender 腳本約 140 token 在描述形狀，只占一半。Sculta 整段都是。',s:'約 99 token 用來管理 Blender 的狀態：誰是作用中的物件、modifier 指向誰、何時套用。Sculta 沒有對應的步驟。',e:'約 44 token 用來刪除刀具物件和匯出檔案。'};
+pick($('kinds'),[['g','描述形狀'],['s','操作 Blender 狀態'],['e','清理與匯出']],k=>{$('kindtext').textContent=info[k];
+ $('bpy').innerHTML=code.map(([t,l])=>`<span class="${t==k?'on':'off'}">${esc(l)||' '}</span>`).join('');
+ $('scu').innerHTML=sc.map(l=>`<span class="${k=='g'?'on':'off'}">${esc(l)}</span>`).join('')})('s');
+
+const meta=[['底板',0,'先做一塊有圓角的底板。'],['中央孔',1,'只送出這一刀，不必重寫底板。g=1 表示孔確實貫穿。'],['打錯字',1,'把 cut 打成 cutt。錯誤訊息直接附上改好的整行，場景維持原樣。'],['修正',3,'照建議重送，多了兩個螺絲孔，g 從 1 變成 3。'],['超出高度',3,'立柱做成 30 mm，違反腳本裡「低於 25 mm」的規則，引擎自動還原。'],['改矮',5,'改成 22 mm 就通過，底板完全不必重做。']];
+let at=0;const setStep=pick($('steps'),meta.map((m,i)=>[i,m[0]]),k=>{at=+k;const s=steps[at],m=meta[at],bad=s.text.startsWith('ERR');
+ $('spic').src=`img/step${m[1]}.webp`;$('spic').alt='目前場景：'+m[0];$('scap').textContent=bad?'場景沒有改變':'目前的場景';$('swhy').textContent=m[2];
+ $('sin').textContent=`模型送出，${s.cin} token`;$('scode').textContent=s.code;$('sout').textContent=`引擎回覆，${s.cout} token`;$('sres').textContent=s.text;$('sres').className='wrap'+(bad?' err':'');
+ const t=steps.slice(0,at+1).reduce((a,x)=>[a[0]+x.cin,a[1]+x.cout],[0,0]);$('ssum').textContent=`到這一步累計送出 ${t[0]} token、讀回 ${t[1]} token，不含思考與工具呼叫的外層格式。`;
+ $('prev').disabled=!at;$('next').disabled=at==steps.length-1});
+setStep(0);$('prev').onclick=()=>setStep(at-1);$('next').onclick=()=>setStep(at+1);
+
+const dec=[['WT=ok','封閉','網格沒有破洞，可以當成實心物件使用，不必另外寫程式檢查。'],['NM=0 B=0','沒有壞邊','非流形邊和開放邊都是 0。嚴格模式下若不合格，這一步會直接還原。'],['g=5','貫穿孔的數量','這個單一零件的 g 等於貫穿孔數。法蘭應該有 1 個中央孔加 4 個螺絲孔，看到 5 就知道全部打穿，不必看圖。'],['vol=2.576','體積','可以和手算比對。數字差太多，通常代表多切或少切了。'],['size=[4.00,2.00,0.40]','外形尺寸','直接對照需求裡的 4 × 2 × 0.4。'],['diff: +flange (vol=2.576)','這一步改了什麼','修改既有零件時，會列出體積和面數的變化，模型不必自己比較前後兩份結果。']];
+pick($('dec'),dec.map((d,i)=>[i,d[0]]),k=>{$('dt').textContent=dec[k][1];$('dd').textContent=dec[k][2]})(2);
+
+// 四個工具：[名稱, 一句話, 說明, 是否改動場景, 用法 [名稱, 說明, 呼叫, 回覆]]
+const sm='- plate: V=104 F=208 WT=ok NM=0 B=0 g=1 vol=17186.353 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(144) bottom(52) side(104) top(52)';
+const tools=[
+['eval','執行建模腳本','主要的工具，建模都靠它。說明裡附了整份語法速查表，所以占約 1,000 token。','會改動場景。出錯就自動還原。',[
+ ['建模','把多個函式串成一段腳本，一次送出。','eval({\n  code: "units(\\"mm\\")\\nplate = box(80, 40, 6) | bevel(vertical, 5, segs=4)\\nplate = plate | cut(cyl(10, 20))",\n  strict: true\n})','OK [1.33ms] parts=1 unit=mm\n'+sm+'\ndiff: +plate (vol=17186.353)'],
+ ['建模並看圖','加上 out，就在同一次呼叫裡順便渲染或匯出。','eval({\n  code: "plate = plate | cut(cyl(10, 20))",\n  strict: true,\n  out: ["right.png"], view: "iso"\n})','OK [0.40ms] parts=1 unit=mm\n- plate: V=104 F=208 WT=ok NM=0 B=0 g=1 ...\nOK rendered 512x512 iso preview \'right.png\' [2.33ms]\n（附上 PNG 圖片）']]],
+['inspect','只看，不改','用來確認模型對不對，或查還不會用的函式。說明約 85 token。','不會改動場景。',[
+ ['場景摘要','不給參數，就列出目前所有零件。','inspect({})','OK [0.00ms] parts=1 unit=mm\n'+sm+'\nsync: rev=r1 render=none export=none'],
+ ['單一零件','列出平面、孔和壁厚。孔的中心座標也在裡面，可以確認有沒有開對位置。','inspect({ part: "plate" })','- plate: ... size=[80.00,40.00,6.00]\nfeatures(plate): ... sym=XYZ wall_min=6.000 ...\n  planes(16) (top 6 of 16):\n    +z @ z=3.000 area=2864.392 ...\n    ...\n  cylinders(1):\n    bore axis=+z r=10.000 d=20.000 h=6.000 center=[0.000,0.000,0.000] arc=360deg'],
+ ['檢查問題','找出零件互相穿插、懸空等問題，並列出誰碰到誰。','inspect({ lint: true })','LINT: 1 finding(s)\n- [WARN|PART_INTERSECTION] plate<->post: parts volumetrically interpenetrate (add clearance or boolean-union)\ncontacts: plate<->post=INTERSECTING'],
+ ['查說明','載入一個進階主題的用法，共有 9 個主題。','inspect({ topic: "curves" })','Sculta-Pipe // 2D Sketching, 2D Booleans & Curves:\n- 2D primitives (return CCW loop): `rect2d(w, h, at=(0,0), r=0, segs=8)`, ...\n- `sweep(profile2d, path3d, scale_end=1.0, ...)` ...\n...']]],
+['tx','存檔與還原','試不同做法之前先存檔，不滿意就退回。eval 出錯時會自動還原，不需要用到它。說明約 61 token。','會改動場景：把場景換回較早的狀態。checkpoint 只存檔，不改動。',[
+ ['復原上一步','退回上一次成功的 eval 之前。','tx({ action: "undo" })','OK undo\nOK [0.00ms] parts=1 unit=mm\n'+sm],
+ ['存檔點','替目前的狀態取個名字。','tx({ action: "checkpoint", tag: "v1" })',"OK checkpoint 'v1' saved (parts=1, rev=r3)"],
+ ['回到存檔點','不管中間改了幾次，直接回到 v1。','tx({ action: "rollback", tag: "v1" })',"OK rolled back to 'v1'\nOK [0.00ms] parts=1 unit=mm\n"+sm],
+ ['全部清空','從空場景重新開始。','tx({ action: "reset" })','OK scene reset']]],
+['export','輸出檔案或圖片','把目前的場景存成檔案。說明約 146 token。','不會改動場景，但會寫入檔案。',[
+ ['匯出模型','一次可以輸出多種格式。零件不只一個時要加 scene: true，否則只會匯出一個。','export({ paths: ["plate.glb", "plate.step"] })',"OK exported 'plate.glb' V=104 F=208 WT=ok NM=0 vol=17186.353\nOK exported 'plate.step' V=104 F=208 WT=ok NM=0 vol=17186.353"],
+ ['渲染圖片','圖片會直接附在回覆裡，讓 LLM 看到成果。','export({ paths: ["plate.png"], view: "iso" })',"OK rendered 512x512 iso preview 'plate.png' [4.32ms]\n（附上 PNG 圖片）"]]]];
+pick($('tools4'),tools.map((t,i)=>[i,`<b>${t[0]}</b><span>${t[1]}</span>`]),k=>{const t=tools[k];$('tdesc').textContent=t[2];$('tfact').textContent=t[3];
+ pick($('uses'),t[4].map((u,i)=>[i,u[0]]),j=>{const u=t[4][j];$('udesc').textContent=u[1];$('ucall').textContent=u[2];$('ures').textContent=u[3]})(0)})(0);
+
+// 時序圖：[起點, 終點, 標籤, 說明, 內容, 圖, 是否為錯誤]，0 你、1 LLM、2 Claude Code、3 Sculta；起點等於終點代表自己做的事
+const plate='OK [0.29ms] parts=1 unit=mm\n- plate: V=40 F=22 WT=ok NM=0 B=0 g=0 vol=19059.220 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(22) bottom(1) side(20) top(1)\ndiff: +plate (vol=19059.220)';
+const hole='- plate: V=104 F=208 WT=ok NM=0 B=0 g=1 vol=17186.353 bbox=[-40.00,-20.00,-3.00]..[40.00,20.00,3.00] size=[80.00,40.00,6.00]\n  tags: bevel(144) bottom(52) side(104) top(52)\ndiff: plate: vol -1872.867 -> 17186.353 | F +186';
+const call=(c,x='')=>`eval({\n  code: ${JSON.stringify(c)},\n  strict: true${x}\n})`,img=',\n  out: ["preview.png"], view: "iso"';
+const base='units("mm")\nplate = box(80, 40, 6) | bevel(vertical, 5, segs=4)';
+const flows=[
+['第一次呼叫','建模函式沒有各自變成工具。它們的用法全寫在 eval 這個工具的說明裡，LLM 讀完就能寫腳本。',[
+ [2,3,'有哪些工具？','Claude Code 啟動 sculta-mcp 後，依 MCP 協定詢問工具清單。','tools/list'],
+ [3,2,'4 個工具，附語法速查表','整份清單約 1,290 token，其中速查表就放在 eval 的 description。這裡節錄幾行。','eval: Run Sculta-Pipe (strict=true auto-rolls back; ...)\n\nname = expr | op\nbox(sx,sy,sz) cyl(r,h,segs=32,axis=z) ...\nadd(b,at=) cut(b,at=) intersect(b) ...\nbevel(edges,w,segs=1) [vertical|top_rim|...]\n\ninspect / tx / export'],
+ [2,1,'把工具說明交給 LLM','說明進入 LLM 的上下文，它才知道有 box、cut、bevel。有些環境會先只給工具名稱，要用時才載入完整說明。'],
+ [0,1,'做一塊圓角底板','你只要說需求，不必知道函式名稱。','做一塊 80 × 40 × 6 mm 的底板，四個角倒圓。'],
+ [1,1,'對照速查表寫腳本','「底板」對應 box，「四個角」對應 bevel 的 vertical（垂直邊）。',base],
+ [1,2,'呼叫 eval','LLM 送出的是一個工具呼叫，腳本是其中的 code 參數。',call(base)],
+ [2,3,'轉送腳本','Claude Code 依權限設定決定是否先問你，再轉送給 Sculta。','tools/call → eval'],
+ [3,3,'建模並檢查','存快照、執行腳本，再檢查是否封閉、有無壞邊。'],
+ [3,2,'成功，回傳摘要','只回傳文字摘要，不回傳網格。',plate,'step0'],
+ [2,1,'把摘要交給 LLM','LLM 核對尺寸是 80 × 40 × 6，WT=ok 代表網格封閉。'],
+ [1,0,'底板完成','LLM 用一般文字向你回報。']]],
+['需要進階函式','速查表只列出進階主題的名稱。需要時，LLM 再去要那一份說明。',[
+ [0,1,'做一支彎曲的把手','速查表裡有主題 curves，但沒有寫 sweep 的參數。'],
+ [1,1,'缺少 sweep 的用法','速查表最後一段列出有哪些主題可以查。','Topics: ... curves(bezier,nurbs,sweep,rect2d/fillet2d/cut2d) ...'],
+ [1,3,'查詢 curves 主題','用 inspect 載入說明，不會改動場景。','inspect({ topic: "curves" })'],
+ [3,1,'回傳曲線函式說明','約 505 token，用到才付出這個成本。這裡節錄兩行。','- `bezier([(x,y,z),...], segs=24)` -> returns 3D path list for `tube()`, `sweep()`, ...\n- `sweep(profile2d, path3d, scale_end=1.0, scales=, cap="flat"|..., twist=0.0, ...)`'],
+ [1,3,'用 sweep 建模','把圓形截面沿著貝茲曲線掃出來。',call('units("mm")\nhandle = sweep(circle2d(3), bezier([(0,0,0), (30,0,0), (30,0,50), (0,0,50)]))',img)],
+ [3,1,'成功，附上圖片','文字摘要和預覽圖在同一次回覆中送回。','OK [2.13ms] parts=1 unit=mm\n- handle: V=800 F=770 WT=ok NM=0 B=0 g=0 vol=2116.216 ... size=[25.71,6.00,55.99]\n  tags: cap_end(1) cap_start(1) sweep(768)\ndiff: +handle (vol=2116.216)\nOK rendered 512x512 iso preview','step_handle'],
+ [1,0,'把手完成','LLM 向你回報結果。']]],
+['函式名稱打錯','最容易修的一種。引擎直接給出改好的那一行，LLM 照著重送就行。',[
+ [1,3,'送出 cutt(…)','想挖兩個螺絲孔，但 cut 多打了一個 t。',call('plate = plate | cutt(cyl(3, 20), at=[(-30,0,0), (30,0,0)])')],
+ [3,3,'找不到函式，還原','整段腳本失敗，場景回到執行前的樣子。',null,'step1'],
+ [3,1,'錯誤，附建議寫法','fix 後面那一行，引擎已經在場景複本上試跑成功才會附上。','ERR: line 1: | cutt(): unknown pipeline op \'cutt\' (did you mean \'cut\'?); fix: plate = plate | cut(cyl(3, 20), at=[(-30,0,0), (30,0,0)])',null,1],
+ [1,1,'採用建議','不必重想，也不必清理場景。'],
+ [1,3,'改成 cut 重送','只送這一行，底板不用重做。',call('plate = plate | cut(cyl(3, 20), at=[(-30,0,0), (30,0,0)])')],
+ [3,1,'成功，g 從 1 變 3','多了兩個貫穿孔。','OK [0.04ms] parts=1 unit=mm\n- plate: V=232 F=472 WT=ok NM=0 B=0 g=3 vol=16849.237 ...\ndiff: plate: vol -337.116 -> 16849.237 | F +264','step3']]],
+['違反規則','LLM 可以把需求寫成 assert。不符合時，引擎會說出差多少。',[
+ [0,1,'立柱要低於 25 mm','限制來自你的需求。'],
+ [1,3,'做立柱，附上規則','立柱寫成 30 mm，同時用 assert 寫下高度限制。',call('post = pipe(14, 10, 30) | on(plate)\nassert size_z(post) < 25, "post too tall"')],
+ [3,3,'規則不成立，還原','立柱不會留在場景裡。',null,'step3'],
+ [3,1,'錯誤，高了 5 mm','給出實際值、上限和差距，LLM 知道要改多少。','ERR: line 2: invariant violation on \'assert\': post too tall (expected 30.000000 < 25.000000 (delta=+5.000000)) (auto-rolled back)',null,1],
+ [1,1,'把高度改成 22','引擎只說差多少，新的數字由 LLM 決定。'],
+ [1,3,'重送立柱','',call('post = pipe(14, 10, 22) | on(plate)\nassert size_z(post) < 25, "post too tall"')],
+ [3,1,'成功','底板維持不變，只新增立柱。','OK [0.13ms] parts=2 unit=mm\n- post: V=128 F=128 WT=ok NM=0 B=0 g=1 vol=6592.492 ... size=[28.00,28.00,22.00]\ndiff: +post (vol=6592.492)','step5']]],
+['零件互相穿插','這次不算失敗。模型會保留下來，另外附上警告，要不要改由 LLM 判斷。',[
+ [1,3,'新增立柱','忘了指定立柱要放在底板上面。',call('post = pipe(14, 10, 22)')],
+ [3,3,'建模成功，另做檢查','每個零件都合格，但引擎發現兩者重疊。',null,'step_buried'],
+ [3,1,'成功，但有警告','開頭是 OK，警告在最後一行。','OK [0.25ms] parts=2 unit=mm\n- plate: ... WT=ok NM=0 B=0 ...\n- post: ... WT=ok NM=0 B=0 ...\ndiff: +post (vol=6592.492)\nlint[WARN|PART_INTERSECTION]: plate<->post: parts volumetrically interpenetrate (add clearance or boolean-union)','step_buried',1],
+ [1,1,'判斷是否刻意','有些設計本來就要重疊，所以引擎不會自動退回。'],
+ [1,3,'加上 on(plate)','同名的 post 會被新版本取代。',call('post = pipe(14, 10, 22) | on(plate)')],
+ [3,1,'成功，警告消失','立柱底部移到 z = 3，正好是底板頂面。','OK [0.20ms] parts=2 unit=mm\n...\ndiff: post: bbox=[-14.00,-14.00,3.00]..[14.00,14.00,25.00]','step_on']]],
+['孔開錯位置','最難發現的一種。幾何完全合格，引擎不會警告。LLM 要主動看圖，或用 inspect 查孔的中心座標。',[
+ [0,1,'正中央開一個孔','「正中央」只有你和 LLM 知道。'],
+ [1,3,'開孔，並要求圖片','座標寫錯，偏了 20 mm。',call('plate = plate | cut(cyl(10, 20), at=(20,0,0))',img)],
+ [3,1,'成功，附上圖片','封閉、有一個貫穿孔、體積合理。只看這份摘要找不出問題。','OK [0.82ms] parts=1 unit=mm\n'+hole+'\nOK rendered 512x512 iso preview','step_wrong'],
+ [1,1,'看圖發現孔偏了','這一步靠 LLM 的視覺判斷，它也可能看漏。更可靠的做法是查座標：inspect 會直接列出孔的中心在 x = 20。','inspect({ part: "plate" })\n\ncylinders(1):\n  bore axis=+z r=10.000 d=20.000 h=6.000 center=[20.000,0.000,0.000] arc=360deg'],
+ [1,3,'復原上一步','孔已經存在，所以先退回開孔前。','tx({ action: "undo" })'],
+ [3,1,'回到沒有孔的底板','','OK undo\n- plate: V=40 F=22 WT=ok NM=0 B=0 g=0 vol=19059.220 ...','step0'],
+ [1,3,'在原點重新開孔','',call('plate = plate | cut(cyl(10, 20))',img)],
+ [3,1,'成功，孔在中央','體積、面數和孔數與開錯時完全相同，所以光看這些數字分不出對錯。','OK [0.40ms] parts=1 unit=mm\n'+hole+'\nOK rendered 512x512 iso preview','step1']]]];
+let fl=0,st=0;const who=['你','LLM','Claude Code','Sculta'],X=[12.5,37.5,62.5,87.5],narrow=matchMedia('(max-width:900px)');
+const place=()=>{const b=$('sqrows').querySelectorAll('button[data-i]')[st];if(narrow.matches)b.after($('sq'));else $('sqside').append($('sq'))};
+const show=i=>{st=i;const s=flows[fl][2][i];$('sqrows').querySelectorAll('button[data-i]').forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
+ $('sq').innerHTML=`<h3>${s[0]==s[1]?who[s[0]]:who[s[0]]+' → '+who[s[1]]}：${esc(s[2])}</h3>${s[3]?`<p>${esc(s[3])}</p>`:''}${s[5]?`<img src="img/${s[5]}.webp" alt="這一步的場景">`:''}${s[4]?`<pre class="wrap${s[6]?' err':''}">${esc(s[4])}</pre>`:''}<div class="row" style="margin-top:12px"><button id="sqp">上一步</button><button id="sqn">下一步</button></div>`;
+ $('sqp').disabled=!i;$('sqn').disabled=i==flows[fl][2].length-1;$('sqp').onclick=()=>go(i-1,'sqp');$('sqn').onclick=()=>go(i+1,'sqn');place()};
+const go=(i,id)=>{show(i);const b=$(id);(b.disabled?$(id=='sqn'?'sqp':'sqn'):b).focus({preventScroll:true})};
+const setFlow=pick($('sqtabs'),flows.map((x,i)=>[i,x[0]]),k=>{fl=+k;$('sqlead').textContent=flows[fl][1];$('sqside').append($('sq'));
+ $('sqrows').innerHTML=flows[fl][2].map(([a,b,l,,,,bad],i)=>{const c=(X[a]+X[b])/2,w=2*Math.min(c,100-c),self=a==b,sw=self?Math.max(w,50):w,left=Math.max(0,Math.min(100-sw,c-sw/2));
+  return`<button data-i="${i}" aria-label="${who[a]}${self?'':' 到 '+who[b]}：${l}"><em class="${self?'self':''}${bad?' bad':''}" style="margin-left:${left}%;width:${sw}%${self&&c>80?';text-align:right;padding-right:8px':''}"><span>${l}</span></em>${self?'':`<i class="arr${b<a?' l re':''}${bad?' bad':''}" style="left:calc(${Math.min(X[a],X[b])}% + 5px);width:calc(${Math.abs(X[a]-X[b])}% - 10px)"></i>`}</button>`}).join('');show(0)});
+$('sqrows').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)show(+b.dataset.i)};narrow.onchange=place;setFlow(0);
+
+// 函式圖鑑：[名稱, 何時得知（c 速查表、主題名稱、h 說明沒寫）, 用途, 範例, 別名]
+const ops=[
+["box","c","長方體","p = box(4, 3, 2)",""],
+["cyl","c","圓柱，segs=6 就是六角柱","p = cyl(1.5, 3)","cylinder, prism"],
+["cone","c","圓錐或圓台","p = cone(2, 0.8, 3)","frustum"],
+["sphere","c","球","p = sphere(2)",""],
+["icosphere","c","三角面均勻的球","p = icosphere(2, subdiv=2)",""],
+["torus","c","甜甜圈","p = torus(2, 0.6)",""],
+["pipe","c","空心管","p = pipe(1.5, 1.1, 3)","hollow_cyl"],
+["revolve","c","把側面輪廓繞軸轉一圈","p = revolve([(0,0),(1.5,0),(1.5,0.3),(0.4,0.6),(0.4,2),(1.2,3),(0,3)])",""],
+["extrude2d","c","把平面輪廓拉高","p = extrude2d([(0,0),(4,0),(4,1),(1,1),(1,3),(0,3)], 0, 1.5)",""],
+["loft","c","在不同高度的輪廓之間過渡","p = loft([(0,[(-2,-2),(2,-2),(2,2),(-2,2)]),(3,[(-0.8,-0.8),(0.8,-0.8),(0.8,0.8),(-0.8,0.8)])])",""],
+["sheet","c","用點陣做有厚度的曲面","p = sheet([[(x, y, 0.5*sin(x*1.5)) for x in range(5)] for y in range(4)], t=0.15)",""],
+["gear","c","正齒輪","p = gear(18, m=1, h=4, bore=3)",""],
+["arc_tube","c","彎成弧形的圓條，適合把手","p = arc_tube(center=(0,0,0), rx=1.5, rz=2, start=-90, end=90, r=0.35)",""],
+["tube","c","沿著折線走的圓條","p = tube([(0,0,0),(3,0,0),(3,2,1),(3,2,3)], r=0.3)",""],
+["thread","c","螺紋","p = thread(1.6, 2, 0.7, 5)","helix"],
+["text3d","c","立體文字","p = text3d(\"CAD\", height=2, depth=0.6)","text"],
+["add","c","合併兩個形狀","p = box(4, 3, 1) | add(cyl(1, 3))","union"],
+["cut","c","減掉一個形狀，用來挖洞","p = box(4, 3, 2) | cut(cyl(1, 5))","sub, diff"],
+["intersect","c","只留下重疊的部分","p = box(3, 3, 3) | intersect(sphere(1.9))",""],
+["bevel","c","把邊緣削斜或倒圓","p = box(4, 3, 2) | bevel(all, 0.4, segs=3)",""],
+["shell","c","挖空成薄殼","p = box(4, 3, 2) | shell(0.25, open_top=true)",""],
+["extrude","c","把某一面往外拉，這裡把 1 高的盒子拉到 2.5","p = box(4, 3, 1) | extrude(top, 1.5)",""],
+["inset","c","在面上往內縮一圈，可下凹","p = box(4, 3, 2) | inset(top, 0.5, depth=-0.4)",""],
+["subsurf","c","細分成平滑曲面","p = box(4, 3, 2) | subsurf(levels=2)","subdiv"],
+["move","c","平移","p = box(2, 2, 1) | add(box(1, 1, 1) | move(0.5, 0.5, 1))","translate"],
+["rot","c","旋轉","p = box(4, 1.5, 1) | rot(0, 25, 30)","rotate"],
+["scale","c","縮放，可各軸不同","p = sphere(1) | scale(2, 1.2, 0.7)",""],
+["align","c","對齊到指定座標","a = box(4, 3, 1)\nb = box(1, 1, 2) | on(a) | align(x, max, 2)",""],
+["align_z0","c","把底部放到指定高度","p = sphere(1.5) | align_z0(0)",""],
+["on","c","放到另一個零件上面","a = box(4, 3, 1)\nb = cyl(0.8, 2) | on(a)","place_on"],
+["mirror","c","鏡射","p = box(2, 1, 1, at=(1.5,0,0)) | add(cyl(0.6, 3), at=(2,0,0)) | mirror(x)",""],
+["array","c","沿直線重複","p = box(0.6, 3, 1.5) | array(5, (1, 0, 0))","pattern_linear"],
+["radial","c","繞圓重複","p = cyl(0.4, 1.5) | radial(8, r=2)","pattern_radial"],
+["mat","c","設定材質","p = sphere(1.5) | mat(\"copper\", color=(0.85,0.45,0.25), metallic=0.9, roughness=0.3)","material"],
+["color","c","只設定顏色","p = box(4, 3, 2) | color(1, 0.5, 0.1)",""],
+["smooth","c","讓曲面看起來平滑","p = sphere(2, segs=16) | smooth(angle=40)",""],
+["flat","c","保留一格一格的面","p = sphere(2, segs=16) | flat()",""],
+["group","c","在場景樹中分組。外形不變","p = box(4, 3, 1) | group(\"frame/base\")",""],
+["inst","c","大量重複同一零件，不複製網格","_s = cyl(0.3, 1.5)\ninst(_s, at=[(x, y, 0) for x in range(4) for y in range(3)], name=\"pin\")","instance"],
+["solidify","deform","把實體挖成均勻厚度的殼","p = cyl(2, 3, segs=48) | solidify(0.3, open_top=true)",""],
+["deform","deform","彎曲、扭轉、錐化、傾斜或加雜訊","p = box(1.5, 1.5, 5) | deform(\"twist\", axis=z, angle=90, subdivs=16)",""],
+["map_surface","deform","把平面細節貼到曲面上","_c = cyl(2, 3, segs=64)\np = _c | add(text3d(\"ABC\", height=1.2, depth=0.3) | map_surface(_c, mode=\"wrap\", axis=z, offset=-0.05))",""],
+["smooth_add","deform","合併，交界處帶圓角","p = box(4, 3, 1) | smooth_add(cyl(0.8, 3), 0.5)","sadd"],
+["smooth_cut","deform","挖洞，邊緣帶圓角","p = box(4, 3, 2) | smooth_cut(cyl(0.8, 5), 0.4)","scut"],
+["smooth_intersect","deform","取交集，邊緣帶圓角","p = box(3, 3, 3) | smooth_intersect(sphere(1.9), 0.4)","sintersect"],
+["rect2d","curves","平面矩形，可帶圓角","p = rect2d(4, 3, r=0.6) | extrude2d(0, 0.6)","rrect"],
+["circle2d","curves","平面圓","p = circle2d(2) | extrude2d(0, 0.6)",""],
+["ellipse2d","curves","平面橢圓","p = ellipse2d(2.5, 1.4) | extrude2d(0, 0.6)","ellipse"],
+["slot2d","curves","平面長圓孔形","p = slot2d(5, 2) | extrude2d(0, 0.6)",""],
+["regpoly2d","curves","平面正多邊形","p = regpoly2d(5, 2) | extrude2d(0, 0.6)",""],
+["fillet2d","curves","把平面輪廓的角倒圓","p = [(0,0),(4,0),(4,1.5),(1.5,1.5),(1.5,4),(0,4)] | fillet2d(0.5) | extrude2d(0, 0.8)",""],
+["chamfer2d","curves","把平面輪廓的角削斜","p = rect2d(4, 3) | chamfer2d(0.7) | extrude2d(0, 0.8)",""],
+["offset2d","curves","平面輪廓外擴或內縮","p = rect2d(4, 3) | offset2d(0.6, join=\"round\") | extrude2d(0, 0.8)",""],
+["union2d","curves","合併平面輪廓","p = rect2d(4, 1.5) | union2d(circle2d(1.4)) | extrude2d(0, 0.8)",""],
+["cut2d","curves","從平面輪廓減掉一塊","p = rect2d(4, 3) | cut2d(slot2d(2.4, 1)) | extrude2d(0, 0.8)",""],
+["intersect2d","curves","取平面輪廓的重疊處","p = circle2d(2) | intersect2d(circle2d(2, at=(1.5,0))) | extrude2d(0, 0.8)",""],
+["bezier","curves","貝茲曲線路徑","p = tube(bezier([(0,0,0),(3,0,0),(0,0,3),(3,0,3)]), r=0.2)",""],
+["nurbs","curves","NURBS 曲線路徑","p = tube(nurbs([(0,0,0),(1,2,0),(2,-2,1),(3,2,2),(4,0,2)]), r=0.2)","bspline"],
+["sweep","curves","讓輪廓沿路徑掃過","p = sweep(rect2d(0.8, 0.4), bezier([(0,0,0),(3,0,0),(3,0,3),(0,0,3)]), twist=180)",""],
+["unwrap","uv","展開 UV，方便貼圖。外形不變","p = box(4, 3, 2) | unwrap()","uv"],
+["tangents","uv","輸出切線，給法線貼圖用。外形不變","p = cyl(1.5, 2) | unwrap() | tangents(mode=\"radial\")",""],
+["vcolor","uv","把顏色漸層烤到頂點","p = sphere(2) | vcolor(low=(0.1,0.3,0.8), high=(1,0.6,0.2))","bake_color"],
+["decimate","uv","減少面數","p = sphere(2) | decimate(ratio=0.15) | flat()","lod"],
+["repair","remesh","修補破洞和壞邊。這個盒子本來就完好，所以沒有變化","p = box(4, 3, 2) | repair()",""],
+["remesh","remesh","重建成均勻網格","p = box(4, 3, 2) | remesh(voxel_size=0.25)",""],
+["bisect","remesh","用平面切開並封口","p = sphere(2) | bisect(normal=(0,0,1), offset=0.5)",""],
+["decal_anchor","scene","標記貼紙的位置。外形不變","p = box(4, 3, 2) | decal_anchor(\"label\", size=(2,1), at=(0,0,1))","anchor"],
+["pivot","scene","設定匯出後的旋轉中心。外形不變","p = box(4, 3, 2) | pivot(\"base\")",""],
+["intent","scene","告訴 lint 這是刻意的設計。外形不變","p = box(4, 3, 0.2) | intent(\"sheet\")",""],
+["ellipsoid","h","橢球","p = ellipsoid(2.5, 1.5, 1)",""],
+["capsule","h","膠囊形","p = capsule(1, 3)",""],
+["bevel_gear","h","斜齒輪。試過的兩組中心孔參數都被嚴格模式擋下","p = bevel_gear(20, module=1, cone=45)",""],
+["worm","h","蝸桿","p = worm(module=1, starts=1, length=20, pitch_radius=4)",""],
+["heightfield","h","用高度表做地形","p = heightfield([[1+0.6*sin(x)*cos(y) for x in range(9)] for y in range(9)], cell=0.7)",""],
+["facets","h","自己指定頂點和面","p = facets([(0,0,0),(3,0,0),(3,3,1),(0,3,1)], [(0,1,2,3)], t=0.3)",""],
+["nurbs_surface","h","NURBS 曲面","p = nurbs_surface([[(0,0,0),(2,0,2),(4,0,0)],[(0,2,1),(2,2,3),(4,2,1)],[(0,4,0),(2,4,2),(4,4,0)]], t=0.15)",""],
+["conform","h","把平面輪廓的頂點投到曲面上，中間不會跟著彎","_d = sphere(2)\ndome = _d | color(0.8,0.85,0.9)\npatch = conform(rect2d(2, 2), onto=_d, t=0.3, dir=(0,0,-1), offset=0.3) | color(1,0.5,0.1)",""],
+["superellipse","h","平面超橢圓，介於圓與方之間","p = superellipse(2.5, 1.6) | extrude2d(0, 0.8)",""],
+["lens","h","平面凸透鏡形","p = lens(4, 2) | extrude2d(0, 0.8)",""],
+["hull","h","用凸殼把形狀包起來","p = cyl(1, 1) | add(cyl(0.5, 1), at=(4,0,0)) | hull()",""],
+["merge","h","併成一個零件，不做布林運算","p = merge([box(1.5,1.5,1.5), sphere(0.9, at=(3,0,0))])",""],
+["offset","h","整體往外擴或往內縮","p = box(4, 3, 2) | offset(0.3)",""],
+["imprint","h","把線條刻進表面，切出新的面。圖上看不出新的邊","p = box(4, 3, 1) | imprint([(-1,-1),(1,-1),(1,1),(-1,1)], faces=top)",""],
+["grid_on","h","在面上長出格線","p = box(4, 3, 2)\ng = p | grid_on(top, du=1, dv=1, w=0.12, d=0.15)",""],
+["box_uv","h","簡單的盒狀 UV。外形不變","p = box(4, 3, 2) | box_uv()",""]
+];
+const tiers=[['c','一開始就知道'],['t','查主題才知道'],['h','說明沒寫'],['all','全部']],tier=o=>o[1]=='c'||o[1]=='h'?o[1]:'t';
+const lead={c:'這些函式的寫法就在速查表裡，LLM 連上 Sculta 就能用。',t:'速查表只提到主題名稱。LLM 要先用 inspect 查主題，才有完整的參數。',h:'引擎支援，但速查表和 9 個主題都沒提到，LLM 不會主動用。想用就在需求裡直接點名。',all:'包含三類。點開圖片可以看到它屬於哪一類。'};
+let tr='c',open='';
+const list=()=>{const q=$('q').value.trim().toLowerCase(),L=ops.filter(o=>q?(o[0]+' '+o[2]+' '+o[4]+' '+o[1]).toLowerCase().includes(q):tr=='all'||tier(o)==tr);
+ $('tierlead').textContent=q?(L.length?`在全部函式中找到 ${L.length} 個。`:'找不到符合的函式，換個說法試試，例如「合併」「曲線」。'):lead[tr];
+ $('ops').innerHTML=L.map(o=>`<div class="${open==o[0]?'open':''}"><button data-n="${o[0]}" aria-expanded="${open==o[0]}"><i style="background-position:${ops.indexOf(o)%10/9*100}% ${Math.floor(ops.indexOf(o)/10)/8*100}%"></i><b>${o[0]}</b><span>${esc(o[2])}</span></button>${open==o[0]?`<pre class="wrap">${esc(o[3])}</pre><p class="note">${{c:'寫在速查表裡',h:'速查表和主題都沒寫',t:`要查 ${o[1]} 主題`}[tier(o)]}${o[4]?`。別名：${o[4]}`:''}</p>`:''}</div>`).join('')};
+const setTier=pick($('tiers'),tiers.map(([k,t])=>[k,`${t} ${k=='all'?ops.length:ops.filter(o=>tier(o)==k).length}`]),k=>{tr=k;$('q').value='';list()});setTier('c');
+$('q').oninput=list;$('ops').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;open=open==n?'':n;list();$('ops').querySelector(`[data-n="${n}"]`).focus({preventScroll:true})};
+$('chk').innerHTML=[['volume','體積'],['size_x / size_y / size_z','各方向的尺寸'],['section','某高度的截面資料'],['section_area','截面面積'],['section_loops','截面有幾圈輪廓'],['clearance','兩個零件的最小間距'],['features','列出平面、孔、對稱性與壁厚'],['grounded','是否貼在地面'],['connected','是否連成一體'],['swing_clear','旋轉時會不會撞到'],['slide_clear','滑動時會不會撞到']].map(([a,b])=>`<li><code>${a}</code>　${b}</li>`).join('');
+
+$('ms').innerHTML=models.filter(m=>sum(m,'all')[0]>1).map(m=>{const s=sum(m,'all');return[m.split('/')[1],(s[6]+s[7]+s[8])/(s[1]+s[2]+s[3])*100]}).sort((a,b)=>a[1]-b[1]).map(([m,r])=>`<div class="m"><span>${m}</span><div class="t"><i class="${r>100?'bad':''}" style="width:${r/1.3}%"></i></div><b>${Math.round(r)}%</b></div>`).join('');
+}</script></body></html>
